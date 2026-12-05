@@ -3,10 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "node scripts/dev.mjs",
+    "prebuild": "node scripts/baixar-imagens.mjs --lenient",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "imagens": "node scripts/baixar-imagens.mjs"
   },
   "dependencies": {
     "next": "16.2.6",
