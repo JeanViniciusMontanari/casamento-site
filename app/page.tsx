@@ -53,6 +53,7 @@ const LIGHT_PARTICLE_INDICES = Array.from({ length: 18 }, (_, index) => index);
 const MUSIC_START_TIME = 261;
 const MUSIC_VOLUME = 0.35;
 const MUSIC_FADE_IN_DURATION = 1800;
+const MUSIC_FADE_OUT_DURATION = 600;
 const GOOGLE_MAPS_QR_CODE = `https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=${encodeURIComponent(GOOGLE_MAPS_URL)}`;
 
 
@@ -94,6 +95,7 @@ export default function WeddingSite() {
   const [rsvpConfirmation, setRsvpConfirmation] =
     useState<RsvpConfirmation>(null);
   const [loadingScreen, setLoadingScreen] = useState(true);
+  const [musicPlaying, setMusicPlaying] = useState(false);
 
   useEffect(() => {
     const updateCountdown = () => {
@@ -188,6 +190,7 @@ export default function WeddingSite() {
       fadeAudioVolume(audio, MUSIC_VOLUME, MUSIC_FADE_IN_DURATION);
     } catch (error) {
       console.error("Erro ao tocar música:", error);
+      setMusicPlaying(false);
     }
   }
 
@@ -202,6 +205,28 @@ export default function WeddingSite() {
     if (!audio) return;
 
     audio.currentTime = MUSIC_START_TIME;
+    await playMusicWithFade();
+  }
+
+  async function toggleMusic() {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    if (musicPlaying) {
+      // pausa suavemente; a posição é mantida para continuar de onde parou
+      setMusicPlaying(false);
+      fadeAudioVolume(audio, 0, MUSIC_FADE_OUT_DURATION, () => audio.pause());
+      return;
+    }
+
+    setMusicPlaying(true);
+
+    if (!audio.paused) {
+      // ainda estava no fim do fade-out: só devolve o volume
+      fadeAudioVolume(audio, MUSIC_VOLUME, MUSIC_FADE_IN_DURATION);
+      return;
+    }
+
     await playMusicWithFade();
   }
 
@@ -390,10 +415,39 @@ export default function WeddingSite() {
         </svg>
       </a>
 
+      {!loadingScreen && (
+        <button
+          type="button"
+          onClick={toggleMusic}
+          aria-label={musicPlaying ? "Pausar música" : "Tocar música"}
+          aria-pressed={musicPlaying}
+          title={musicPlaying ? "Pausar música" : "Tocar música"}
+          className="fixed bottom-4 left-4 md:bottom-7 md:left-7 z-50 flex h-11 w-11 md:h-12 md:w-12 items-center justify-center rounded-full border border-[#d9b56f]/70 bg-white/90 text-[#8a5b2b] shadow-[0_14px_34px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:scale-105 hover:bg-white"
+          style={
+            musicPlaying
+              ? { animation: "musicPulse 2.4s ease-in-out infinite" }
+              : undefined
+          }
+        >
+          {musicPlaying ? (
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 md:h-6 md:w-6 fill-current">
+              <rect x="6" y="5" width="4.2" height="14" rx="1.2" />
+              <rect x="13.8" y="5" width="4.2" height="14" rx="1.2" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 md:h-6 md:w-6 fill-current">
+              <path d="M8 5.2v13.6c0 .8.9 1.3 1.6.8l10-6.8a1 1 0 0 0 0-1.6l-10-6.8A1 1 0 0 0 8 5.2Z" />
+            </svg>
+          )}
+        </button>
+      )}
+
       <audio
         ref={audioRef}
         src="/musica.mp3"
         preload="auto"
+        onPlay={() => setMusicPlaying(true)}
+        onPause={() => setMusicPlaying(false)}
         onEnded={restartMusicFromSelectedTime}
       />
 
