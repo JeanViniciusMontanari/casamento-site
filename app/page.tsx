@@ -53,7 +53,6 @@ const LIGHT_PARTICLE_INDICES = Array.from({ length: 18 }, (_, index) => index);
 const MUSIC_START_TIME = 261;
 const MUSIC_VOLUME = 0.35;
 const MUSIC_FADE_IN_DURATION = 1800;
-const MUSIC_FADE_OUT_DURATION = 1200;
 const GOOGLE_MAPS_QR_CODE = `https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=${encodeURIComponent(GOOGLE_MAPS_URL)}`;
 
 
@@ -72,7 +71,6 @@ export default function WeddingSite() {
       STATES
     ========================================================= */
 
-  const [musicPlaying, setMusicPlaying] = useState(false);
   const [activeSection, setActiveSection] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
 
@@ -141,11 +139,6 @@ export default function WeddingSite() {
     };
   }, []);
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => setLoadingScreen(false), 4000);
-    return () => window.clearTimeout(timer);
-  }, []);
-
   function showFeedback(type: "success" | "error", message: string) {
     setFeedback({ type, message });
     window.setTimeout(() => setFeedback(null), 4200);
@@ -192,38 +185,17 @@ export default function WeddingSite() {
 
       audio.volume = 0;
       await audio.play();
-      setMusicPlaying(true);
       fadeAudioVolume(audio, MUSIC_VOLUME, MUSIC_FADE_IN_DURATION);
     } catch (error) {
       console.error("Erro ao tocar música:", error);
-      setMusicPlaying(false);
     }
   }
 
-  function pauseMusicWithFade() {
-    const audio = audioRef.current;
-    if (!audio) return;
-
-    fadeAudioVolume(audio, 0, MUSIC_FADE_OUT_DURATION, () => {
-      audio.pause();
-      setMusicPlaying(false);
-    });
+  async function enterSite() {
+    await playMusicWithFade();
+    setLoadingScreen(false);
   }
 
-  /* =========================================================
-      CONTROLE DE MÚSICA
-    ========================================================= */
-
-  async function toggleMusic() {
-    const audio = audioRef.current;
-    if (!audio) return;
-
-    if (audio.paused) {
-      await playMusicWithFade();
-    } else {
-      pauseMusicWithFade();
-    }
-  }
 
   async function restartMusicFromSelectedTime() {
     const audio = audioRef.current;
@@ -356,7 +328,7 @@ export default function WeddingSite() {
 
   return (
     <div className="min-h-screen bg-[#f7f3ed] text-[#6d4c2f] font-serif overflow-x-hidden font-[var(--font-body)]">
-      <style jsx global>{`
+      <style>{`
         @media (max-width: 768px) {
           html {
             scroll-behavior: auto;
@@ -399,7 +371,7 @@ export default function WeddingSite() {
         }
       `}</style>
 
-      {loadingScreen && <LoadingScreen />}
+      {loadingScreen && <LoadingScreen onEnter={enterSite} />}
       <LightParticles />
 
       <a
@@ -425,34 +397,6 @@ export default function WeddingSite() {
         onEnded={restartMusicFromSelectedTime}
       />
 
-      <button
-        type="button"
-        onClick={toggleMusic}
-        className="fixed top-4 right-4 md:top-7 md:right-7 z-50 flex h-9 w-9 md:h-10 md:w-10 items-center justify-center rounded-full border border-[#e7c98e]/70 bg-white/88 text-[#8a5b2b] shadow-[0_10px_28px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-xl transition-all duration-300 hover:-translate-y-0.5 hover:scale-105 hover:bg-white animate-[musicPulse_4.4s_ease-in-out_infinite] mobile-soft"
-        aria-label={musicPlaying ? "Pausar" : "Tocar"}
-      >
-        {musicPlaying ? (
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            className="h-4 w-4"
-            aria-hidden="true"
-          >
-            <path d="M8 5h3v14H8zm5 0h3v14h-3z" />
-          </svg>
-        ) : (
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            className="h-4 w-4 ml-[2px]"
-            aria-hidden="true"
-          >
-            <path d="M8 5v14l11-7z" />
-          </svg>
-        )}
-      </button>
 
       {rsvpConfirmation && (
         <div className="fixed inset-0 z-[65] bg-black/55 backdrop-blur-sm flex items-center justify-center px-4">
@@ -771,7 +715,7 @@ export default function WeddingSite() {
         </Section>
       )}
 
-      <style jsx>{`
+      <style>{`
         @keyframes heroKicker {
           from {
             opacity: 0;
@@ -850,24 +794,24 @@ export default function WeddingSite() {
           }
         }
 
-        :global(:root) {
+        :root {
           --font-title: "Cormorant Garamond", Georgia, serif;
           --font-body: "Montserrat", system-ui, sans-serif;
         }
 
-        :global(body) {
+        body {
           font-family: var(--font-body);
           background: #f7f3ed;
         }
 
-        :global(::selection) {
+        ::selection {
           background: rgba(215, 169, 69, 0.28);
           color: #5f371f;
         }
 
-        :global(h1),
-        :global(h2),
-        :global(h3) {
+        h1,
+        h2,
+        h3 {
           font-family: var(--font-title);
         }
 
@@ -1003,21 +947,49 @@ export default function WeddingSite() {
   );
 }
 
-function LoadingScreen() {
+type LoadingScreenProps = {
+  onEnter: () => void;
+};
+
+function LoadingScreen({ onEnter }: LoadingScreenProps) {
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-[#100b07] text-white animate-[loaderScreenIn_0.7s_ease-out_both,loaderScreenOut_0.85s_ease-in-out_3.15s_both]">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-[#100b07] text-white">
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(222,181,105,0.30),transparent_45%),linear-gradient(180deg,rgba(0,0,0,0.18),rgba(0,0,0,0.80))]" />
-      <div className="absolute -top-32 left-1/2 h-80 w-[760px] -translate-x-1/2 rounded-full bg-[#e7c98e]/20 blur-3xl" />
-      <div className="relative text-center px-6 animate-[loaderContentIn_1.1s_cubic-bezier(.2,.8,.2,1)_0.25s_both,loaderContentOut_0.75s_ease-in-out_3.05s_both]">
-        <p className="uppercase tracking-[0.45em] text-[10px] md:text-xs text-[#e7c98e] mb-4">
-          convite de casamento
+      <div className="absolute -top-32 left-1/2 h-80 w-[760px] max-w-full -translate-x-1/2 rounded-full bg-[#e7c98e]/20 blur-3xl" />
+      <div className="relative w-full px-6 text-center animate-[loaderContentIn_1.1s_cubic-bezier(.2,.8,.2,1)_0.25s_both]">
+        <p className="mb-4 text-[10px] uppercase tracking-[0.45em] text-[#e7c98e] md:text-xs">
+          Convite de casamento
         </p>
-        <h2 className="font-[var(--font-title)] text-5xl md:text-7xl leading-none drop-shadow-[0_12px_38px_rgba(0,0,0,0.55)]">
+        <h2 className="font-[var(--font-title)] text-5xl leading-none drop-shadow-[0_12px_38px_rgba(0,0,0,0.55)] md:text-7xl">
           Larissa &amp; Vinicius
         </h2>
-        <div className="mx-auto mt-7 h-[1px] w-40 bg-gradient-to-r from-transparent via-[#e7c98e] to-transparent" />
-        <p className="mt-5 text-sm md:text-base text-white/74 tracking-[0.18em]">
+        <div className="mx-auto mt-7 h-px w-40 bg-gradient-to-r from-transparent via-[#e7c98e] to-transparent" />
+        <p className="mt-5 text-sm tracking-[0.18em] text-white/80 md:text-base">
           15 de Janeiro de 2027
+        </p>
+        <p className="mx-auto mt-8 max-w-md text-sm leading-7 text-white/80 md:text-base">
+          Preparamos este convite com muito carinho para compartilhar com você um dos dias mais especiais de nossas vidas.
+        </p>
+        <button
+          type="button"
+          onClick={onEnter}
+          className="group relative mt-8 inline-flex items-center justify-center overflow-hidden rounded-full border border-[#e7c98e]/80 bg-[#e7c98e]/10 px-9 py-4 text-xs font-semibold uppercase tracking-[0.22em] text-[#f5dfad] shadow-[0_0_30px_rgba(231,201,142,0.12)] backdrop-blur-md transition-all duration-300 hover:scale-105 hover:bg-[#e7c98e]/20 hover:shadow-[0_0_40px_rgba(231,201,142,0.24)] md:text-sm"
+        >
+          <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/10 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
+          <span className="relative flex items-center gap-3">
+            <svg
+              viewBox="0 0 24 24"
+              className="h-4 w-4"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path d="M8 5v14l11-7z" />
+            </svg>
+            Entrar no site
+          </span>
+        </button>
+        <p className="mt-4 text-[10px] tracking-[0.12em] text-white/45">
+          Toque para abrir nosso convite
         </p>
       </div>
     </div>
@@ -1044,7 +1016,7 @@ function LightParticles() {
         />
       ))}
 
-      <style jsx>{`
+      <style>{`
         @keyframes lightFloat {
           0%,
           100% {
@@ -1111,4 +1083,3 @@ function MenuButton({ children, onClick, icon }: MenuButtonProps) {
     </button>
   );
 }
-
